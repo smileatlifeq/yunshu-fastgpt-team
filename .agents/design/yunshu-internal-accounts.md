@@ -58,6 +58,18 @@ HTTP 联调启动器 `projects/app/scripts/yunshu-auth-smoke.ts` 只用于隔离
 
 ## 社区版升级与合并记录
 
+### 2026-11-30：按部署指定登录 Cookie 名称
+
+云端普通 Edge 可收发一般及 HttpOnly 测试 Cookie，却拒收名为 `fastgpt_token` 的同条件测试 Cookie；
+InPrivate 登录正常。未确认是历史 Secure Cookie 冲突还是扩展拦截，不把猜测当结论。
+新增 `AUTH_COOKIE_NAME`（默认 `fastgpt_token`，仅允许 1～64 位字母、数字、下划线），
+统一用于鉴权、写入、清理和聊天页服务端登录检查。GraphRAG 的
+`GRAPHRAG_FASTGPT_COOKIE_NAME` 必须相同；改名后各浏览器重新登录。
+不兼容读取旧名称，不放宽 HttpOnly、SameSite、过期时间或 CSRF/来源规则，不修改数据库。
+本次 FastGPT 46 项配置/Cookie 测试及 7 项 CSRF 测试通过，生产构建通过；
+GraphRAG 新增 5 项名称隔离与原有 15 项鉴权检查通过。真实部署/浏览器结果
+继续登记在工作区 fastgpt_cloud_integration_20261130 回执，不以单测替代。
+
 ### 1. 保存位置与版本基线
 
 本段是团队用户管理改造的持续开发记录。以后调整这些功能时，同一提交更新本文件、相关局部测试和接口说明，不依赖聊天记忆。2026-11-26 本轮仅整理开发记录并保存已有功能改动，不再修改运行中的授权逻辑。

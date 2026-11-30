@@ -355,6 +355,9 @@ export const serviceEnv = createEnv({
     AUTH_COOKIE_SECURE: BoolSchema.default(false).meta({
       description: '是否强制为登录 Cookie 添加 Secure 属性，仅允许通过 HTTPS 传输'
     }),
+    AUTH_COOKIE_NAME: z.string().regex(/^[A-Za-z0-9_]{1,64}$/).default('fastgpt_token').meta({
+      description: '登录 Cookie 名称；同主机多个部署或迁移 HTTP 时可使用独立名称，须与集成服务保持一致'
+    }),
     CSRF_ENABLED: BoolSchema.default(true).meta({
       description: '是否启用 CSRF Web 请求标记校验'
     }),

@@ -29,6 +29,7 @@ import type { GetPaginationRecordsBodyType } from '@fastgpt/global/openapi/core/
 import { AUTH_ERROR_EVENT_NAME } from '@/web/common/api/request';
 import { clearToken } from '@/web/support/user/auth';
 import { resetUserModelCatalogAfterLogin } from '@/web/core/ai/model/useUserModelStore';
+import { TokenName } from '@fastgpt/service/support/permission/auth/common';
 
 const logger = getLogger(LogCategories.MODULE.CHAT.ITEM);
 
@@ -299,7 +300,7 @@ export default Render;
 
 export async function getServerSideProps(context: any) {
   const appId = context?.query?.appId || '';
-  const shouldInitUserInfo = !!context.req?.cookies?.fastgpt_token;
+  const shouldInitUserInfo = !!context.req?.cookies?.[TokenName];
 
   const chatQuoteReaderConfig = await (async () => {
     try {

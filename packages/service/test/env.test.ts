@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const validInvokeTokenSecret = 'fastgpt_test_invoke_token_secret_32';
 
 const originalEnv = {
+  AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME,
   AUXILIARY_GENERATION_SHOW_RUN_DETAIL: process.env.AUXILIARY_GENERATION_SHOW_RUN_DETAIL,
   DB_MAX_LINK: process.env.DB_MAX_LINK,
   SYSTEM_MIGRATION_BATCH_SIZE: process.env.SYSTEM_MIGRATION_BATCH_SIZE,
@@ -63,7 +64,20 @@ const importServiceEnv = async () => {
 };
 
 describe('serviceEnv', () => {
+  it('uses an isolated valid auth cookie name and keeps the historical default', async () => {
+    vi.stubEnv('AUTH_COOKIE_NAME', undefined);
+    expect((await importServiceEnv()).serviceEnv.AUTH_COOKIE_NAME).toBe('fastgpt_token');
+    vi.stubEnv('AUTH_COOKIE_NAME', 'yunshu_fastgpt_session');
+    expect((await importServiceEnv()).serviceEnv.AUTH_COOKIE_NAME).toBe('yunshu_fastgpt_session');
+  });
+
+  it('rejects cookie names containing header separators', async () => {
+    vi.stubEnv('AUTH_COOKIE_NAME', 'name; injected');
+    await expect(importServiceEnv()).rejects.toThrow();
+  });
+
   afterEach(() => {
+    vi.stubEnv('AUTH_COOKIE_NAME', originalEnv.AUTH_COOKIE_NAME);
     vi.stubEnv(
       'AUXILIARY_GENERATION_SHOW_RUN_DETAIL',
       originalEnv.AUXILIARY_GENERATION_SHOW_RUN_DETAIL

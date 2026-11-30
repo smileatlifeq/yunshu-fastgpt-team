@@ -8,6 +8,17 @@ const request = (headers: Record<string, string>) => ({
 });
 
 describe('web request CSRF guard', () => {
+  it('also protects the configured deployment cookie name', async () => {
+    const req = request({ cookie: 'team_session=session-1' });
+    expect(shouldValidateWebRequest(req, 'team_session')).toBe(true);
+    expect(isValidWebRequest(req, 'team_session')).toBe(false);
+    const json = vi.fn();
+    const res = { writableEnded: false, writableFinished: false, status: vi.fn(() => ({ json })) };
+    await checkCsrf({ req: { ...req, method: 'GET' } as any, res: res as any, cookieName: 'team_session' });
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(isValidWebRequest(request({ cookie: 'team_session=session-1',
+      [FASTGPT_WEB_REQUEST_HEADER]: '1' }), 'team_session')).toBe(true);
+  });
   it('requires the Web header for GET login Cookie requests', () => {
     const req = request({ cookie: 'fastgpt_token=session-1' });
 

@@ -9,6 +9,7 @@ type WebRequest = {
 type CsrfCheckOptions = {
   req: NextApiRequest;
   res: NextApiResponse;
+  cookieName?: string;
 };
 
 const getHeader = (headers: RequestHeaders, name: string) => {
@@ -25,12 +26,12 @@ const hasCookie = (cookie: string | undefined, name: string) =>
   cookie?.split(';').some((item) => item.trim().startsWith(`${name}=`)) ?? false;
 
 /** 判断登录 Cookie 请求是否需要 Web 请求标记。 */
-export const shouldValidateWebRequest = (req: WebRequest) =>
-  hasCookie(getHeader(req.headers, 'cookie'), 'fastgpt_token');
+export const shouldValidateWebRequest = (req: WebRequest, cookieName = 'fastgpt_token') =>
+  hasCookie(getHeader(req.headers, 'cookie'), cookieName);
 
 /** 校验登录 Cookie 请求是否带有由 FastGPT Web 客户端添加的标记。 */
-export const isValidWebRequest = (req: WebRequest) => {
-  if (!shouldValidateWebRequest(req)) return true;
+export const isValidWebRequest = (req: WebRequest, cookieName = 'fastgpt_token') => {
+  if (!shouldValidateWebRequest(req, cookieName)) return true;
   const value = getHeader(req.headers, FASTGPT_WEB_REQUEST_HEADER);
   return typeof value === 'string' && value.trim().length > 0;
 };
@@ -40,19 +41,19 @@ export const isValidWebRequest = (req: WebRequest) => {
  * 只拦截 GET 的 Cookie 登录请求，服务间通过 rootkey 或 Authorization 鉴权的请求保持兼容。
  * CSRF 配置由 NextAPI 决定；该函数只负责判断请求是否适用以及校验失败时写入 403 响应。
  */
-export async function checkCsrf({ req, res }: CsrfCheckOptions) {
+export async function checkCsrf({ req, res, cookieName = 'fastgpt_token' }: CsrfCheckOptions) {
   if (res.writableEnded || res.writableFinished) return;
 
   if (
     req.method !== 'GET' ||
     req.headers.rootkey ||
     req.headers.authorization ||
-    !shouldValidateWebRequest({ headers: req.headers })
+    !shouldValidateWebRequest({ headers: req.headers }, cookieName)
   ) {
     return;
   }
 
-  if (isValidWebRequest({ headers: req.headers })) {
+  if (isValidWebRequest({ headers: req.headers }, cookieName)) {
     return;
   }
 

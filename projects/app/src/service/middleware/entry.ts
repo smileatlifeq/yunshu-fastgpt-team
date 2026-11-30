@@ -30,7 +30,7 @@ export const NextAPI = (
     await withNextCors({ req, res, allowedOrigins });
 
     if (options.csrf !== false && serviceEnv.CSRF_ENABLED) {
-      await checkCsrf({ req, res });
+      await checkCsrf({ req, res, cookieName: serviceEnv.AUTH_COOKIE_NAME });
     }
   };
 

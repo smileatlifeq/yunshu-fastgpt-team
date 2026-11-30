@@ -186,7 +186,7 @@ export async function parseHeaderCert({
   };
 }
 
-export const TokenName = 'fastgpt_token';
+export const TokenName = serviceEnv.AUTH_COOKIE_NAME;
 
 /** 统一生成登录 Cookie 属性，确保写入与清理行为一致。 */
 const getAuthCookieOptions = () => ({
