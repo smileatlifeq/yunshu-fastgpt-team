@@ -80,6 +80,7 @@ GraphRAG 的多人任务、日志和恢复协作在另一仓库的配套改动�
 ```dotenv
 YUNSHU_ADMIN_TEAM_ID=<root 登录 /yunshu 后读出的固定团队 ID>
 YUNSHU_ADMIN_ORIGINS=https://your-team.example.com
+YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP=false
 YUNSHU_TEAM_COLLABORATION_ENABLED=true
 ```
 
@@ -104,6 +105,8 @@ YUNSHU_TEAM_COLLABORATION_ENABLED=true
 
 1. **先备份再升级。**保存当前可运行版本、数据库、资源授权记录和私有配置，再从本仓库构建。以后升级官方版本应另开分支验证，不能用官方主站镜像覆盖后期待定制功能仍然存在。
 2. **核对真实访问地址。**`YUNSHU_ADMIN_ORIGINS` 填浏览器实际地址的协议、域名和端口，不填页面路径；不要照抄示例域名。团队 ID 和地址应属于同一部署实例。
+
+现有公网 HTTP 测试入口可显式设置 `YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP=true`，同时在 `YUNSHU_ADMIN_ORIGINS` 中填写该入口的精确来源。开关默认关闭，仍拒绝其他来源、通配符、路径和末尾斜杠；使用 HTTPS 时保持 false。GraphRAG 对应配置为 `GRAPHRAG_ADMIN_ALLOW_PUBLIC_HTTP`，两侧分别校验。
 3. **数据库须满足运行要求。**MongoDB 需支持事务（例如副本集模式），Redis 须可用，向量库等其余依赖按当前版本官方说明配置。
 4. **共享范围是整个绑定团队。**这是单个指定团队的全员协作方案；先确认该团队内的普通业务应用、技能和配套知识库适合共享，再执行同步。它不是按项目分别隔离成员的新权限系统。
 5. **同一工作流避免同时保存。**支持多人轮流维护、保存和发布，没有多人同时编辑同一草稿的自动合并能力。分工或轮流保存，发布前核对内容，避免覆盖同事改动。

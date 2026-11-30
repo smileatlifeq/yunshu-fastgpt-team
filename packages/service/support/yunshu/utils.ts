@@ -33,9 +33,13 @@ export const assertYunshuOrigin = (origin: string | string[] | undefined) => {
       const localHttp =
         parsed.protocol === 'http:' &&
         ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+      const explicitPublicHttp =
+        parsed.protocol === 'http:' &&
+        process.env.YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP?.trim().toLowerCase() === 'true';
       if (
-        !(parsed.protocol === 'https:' || localHttp) ||
+        !(parsed.protocol === 'https:' || localHttp || explicitPublicHttp) ||
         parsed.origin !== value ||
+        parsed.hostname.includes('*') ||
         parsed.username !== '' ||
         parsed.password !== ''
       )

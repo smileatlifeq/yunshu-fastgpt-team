@@ -54,6 +54,7 @@ describe('云枢内部账号事务与权限', () => {
   });
 
   it('固定团队与来源配置，公网 HTTP、通配来源和缺少 Origin 均被拒绝', () => {
+    vi.stubEnv('YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP', 'false');
     vi.stubEnv('YUNSHU_ADMIN_TEAM_ID', actor.teamId);
     expect(configuredYunshuTeam()).toBe(actor.teamId);
     vi.stubEnv('YUNSHU_ADMIN_ORIGINS', 'https://yunshu.example.com,http://127.0.0.1:3040');
@@ -62,6 +63,27 @@ describe('云枢内部账号事务与权限', () => {
       expect(() => assertYunshuOrigin(origin)).toThrow();
     }
     for (const origin of ['*', 'http://yunshu.example.com', 'https://yunshu.example.com/path']) {
+      vi.stubEnv('YUNSHU_ADMIN_ORIGINS', origin);
+      expect(() => assertYunshuOrigin(origin)).toThrow();
+    }
+    vi.unstubAllEnvs();
+  });
+
+  it('显式允许公网 HTTP 时仍严格匹配来源且拒绝通配符与路径', () => {
+    vi.stubEnv('YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP', 'true');
+    vi.stubEnv('YUNSHU_ADMIN_ORIGINS', 'http://123.249.26.81:8084');
+    expect(() => assertYunshuOrigin('http://123.249.26.81:8084')).not.toThrow();
+    for (const origin of [undefined, 'http://123.249.26.81:18084', 'http://evil.example.com']) {
+      expect(() => assertYunshuOrigin(origin)).toThrow();
+    }
+    for (const origin of [
+      '*',
+      'http://*.example.com',
+      'https://*.example.com',
+      'http://example.com/',
+      'http://example.com/path',
+      'http://u:p@example.com'
+    ]) {
       vi.stubEnv('YUNSHU_ADMIN_ORIGINS', origin);
       expect(() => assertYunshuOrigin(origin)).toThrow();
     }
