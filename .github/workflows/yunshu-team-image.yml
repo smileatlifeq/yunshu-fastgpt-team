@@ -1,0 +1,53 @@
+name: Yunshu team image
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Inspect dependency images or build, verify and publish a release
+        type: choice
+        options: [inspect, release]
+        default: inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yunshu-team-image
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve candidate dependency image digests
+        shell: python
+        run: |
+          import json, subprocess
+          refs = {
+              'node': 'node:24.22.1-bookworm-slim',
+              'mongo': 'mongo:5.0.32',
+              'vector': 'pgvector/pgvector:0.8.0-pg15',
+              'redis': 'redis:7.4-alpine',
+              'minio': 'minio/minio:RELEASE.2025-09-07T16-13-09Z',
+              'plugin': 'ghcr.io/labring/fastgpt-plugin:v1.2.0',
+              'code_sandbox': 'ghcr.io/labring/fastgpt-code-sandbox:v5.0.0',
+              'aiproxy': 'ghcr.io/labring/aiproxy:v0.7.7',
+          }
+          rows = {}
+          for name, ref in refs.items():
+              raw = subprocess.check_output(['docker', 'buildx', 'imagetools', 'inspect', ref, '--format', '{{json .Manifest}}'], text=True)
+              manifest = json.loads(raw)
+              rows[name] = {'reference': ref, 'digest': manifest['digest']}
+              print(name, ref, manifest['digest'], flush=True)
+          with open('candidate-dependencies.json', 'w') as output:
+              json.dump(rows, output, indent=2)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-dependencies
+          path: candidate-dependencies.json
+          retention-days: 14
