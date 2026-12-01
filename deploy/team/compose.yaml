@@ -156,7 +156,7 @@ services:
     environment:
       <<: [*db, *storage, *proxy]
       AUTH_TOKEN: ${PLUGIN_TOKEN:?Run configure.py init}
-      LOG_CONSOLE_LEVEL: warn
+      LOG_CONSOLE_LEVEL: warning
     networks: [data, outbound]
     depends_on:
       fastgpt-mongo-init: {condition: service_completed_successfully}
@@ -193,7 +193,7 @@ services:
       AIPROXY_API_ENDPOINT: http://fastgpt-aiproxy:3000
       AIPROXY_API_TOKEN: ${AIPROXY_TOKEN}
       SYNC_INDEX: 'true'
-      LOG_CONSOLE_LEVEL: warn
+      LOG_CONSOLE_LEVEL: warning
     networks: [data, code, outbound]
     depends_on:
       fastgpt-mongo-init: {condition: service_completed_successfully}
