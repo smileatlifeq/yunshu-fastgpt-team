@@ -33,7 +33,7 @@ jobs:
               'mongo': 'mongo:5.0.32',
               'vector': 'pgvector/pgvector:0.8.0-pg15',
               'redis': 'redis:7.4-alpine',
-              'minio': 'minio/minio:RELEASE.2025-09-07T16-13-09Z',
+              'minio': 'registry.cn-hangzhou.aliyuncs.com/fastgpt/minio:RELEASE.2025-09-07T16-13-09Z',
               'plugin': 'ghcr.io/labring/fastgpt-plugin:v1.2.0',
               'code_sandbox': 'ghcr.io/labring/fastgpt-code-sandbox:v5.0.0',
               'aiproxy': 'ghcr.io/labring/aiproxy:v0.7.7',
