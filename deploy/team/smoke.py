@@ -21,7 +21,7 @@ def workflow():
                 'inputs': inputs, 'outputs': outputs, 'position': {'x': 0, 'y': 0}}
 
     def value(key, content, kind='string', render='hidden'):
-        return {'key': key, 'value': content, 'valueType': kind, 'renderTypeList': [render]}
+        return {'key': key, 'label': key, 'value': content, 'valueType': kind, 'renderTypeList': [render]}
 
     nodes = [
         node('start', 'workflowStart', 'Start',
