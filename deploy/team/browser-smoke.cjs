@@ -21,6 +21,9 @@ const accounts = [{ username: 'root', password: settings.INITIAL_ROOT_PASSWORD }
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       const page = await context.newPage();
       await page.goto(settings.PUBLIC_URL + '/login', { waitUntil: 'networkidle' });
+      // First visits show the optional cookie notice above the login form.
+      const noticeClose = page.getByRole('button', { name: 'Close', exact: true });
+      if (await noticeClose.isVisible()) await noticeClose.click();
       await page.locator('input[name="username"]').fill(account.username);
       await page.locator('input[name="password"]').fill(account.password);
       await page.locator('button[type="submit"]').click();
