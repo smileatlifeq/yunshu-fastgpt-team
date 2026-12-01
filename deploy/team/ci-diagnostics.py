@@ -16,6 +16,11 @@ result = subprocess.run(['docker', 'compose', '--project-directory', str(configu
                          '-f', str(configure.ROOT / 'compose.yaml'), 'logs', '--no-color', '--tail', '100'],
                         capture_output=True, text=True)
 text = result.stdout + result.stderr
+containers = configure.compose(['ps', '--all', '--quiet'], capture=True).split()
+for container in containers:
+    state = subprocess.run(['docker', 'inspect', '--format', '{{json .State}}', container],
+                           capture_output=True, text=True)
+    text += '\n' + state.stdout + state.stderr
 for value in sensitive:
     text = text.replace(value, '<redacted>')
 text = re.sub(r'(?i)(bearer\s+)[^\s"\']+', r'\1<redacted>', text)
