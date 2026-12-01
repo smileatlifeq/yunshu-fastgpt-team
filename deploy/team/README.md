@@ -73,6 +73,19 @@ GraphRAG 不增加技能沙盒依赖。
 
 ## 镜像来源与验证
 
+当前已发布版本为 `4.17.5-66c729d66095`，构建源码为 `66c729d66095b8a6d316f6e19e3d82af8126b534`。
+固定下载地址已写入 `images.lock.json`，安装器会自动使用，无需手工填写摘要：
+
+```text
+ghcr.io/smileatlifeq/yunshu-fastgpt-team@sha256:cd2cb38cdc1da8b3a44c6450c981c53e4f0ead07cafb9e913fb88ca59305cb4d
+```
+
+[本次完整验收与发布记录](https://github.com/smileatlifeq/yunshu-fastgpt-team/actions/runs/46577440571)
+已通过全新数据库初始化、root 激活、两名普通成员共享工作流、代码节点返回 42、普通 MCP 调用、
+越权拒绝、三个账号浏览器登录/刷新和主站重启后的重复业务检查；未调用模型，也未接触生产数据。
+首次安装未配置模型时，root 可先在 `/yunshu` 创建成员，再去模型配置页填写团队渠道。
+这次验收不代表现有华为云部署已更新，不包含 GraphRAG、外部模型调用、远程技能终端或旧版本数据恢复演练。
+
 主站从本仓库指定提交干净构建，镜像关联同一个 GitHub 仓库的 Packages，发布名为
 `ghcr.io/smileatlifeq/yunshu-fastgpt-team`，每次使用 `4.17.5-提交号` 标签并登记固定摘要。
 公开镜像允许匿名下载，无需 GitHub 会员；镜像公开设置与源码仓库公开设置分别管理。

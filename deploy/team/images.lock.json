@@ -2,9 +2,16 @@
   "schema_version": 1,
   "platform": "linux/amd64",
   "fastgpt": {
-    "image": null,
-    "source_commit": null,
-    "version": "4.17.5"
+    "image": "ghcr.io/smileatlifeq/yunshu-fastgpt-team@sha256:cd2cb38cdc1da8b3a44c6450c981c53e4f0ead07cafb9e913fb88ca59305cb4d",
+    "source_commit": "66c729d66095b8a6d316f6e19e3d82af8126b534",
+    "version": "4.17.5",
+    "tag": "ghcr.io/smileatlifeq/yunshu-fastgpt-team:4.17.5-66c729d66095",
+    "image_id": "sha256:5c003548202705642e7e5b38b672afcb9dd260e1dfdef32407a5367c912e34c7",
+    "platform": "linux/amd64",
+    "http_acceptance": true,
+    "browser_acceptance": true,
+    "restart_acceptance": true,
+    "acceptance_run": "https://github.com/smileatlifeq/yunshu-fastgpt-team/actions/runs/46577440571"
   },
   "build_base": {
     "version_reference": "node:24.22.1-bookworm-slim",
