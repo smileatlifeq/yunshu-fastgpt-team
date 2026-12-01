@@ -31,7 +31,7 @@ const accounts = [{ username: 'root', password: settings.INITIAL_ROOT_PASSWORD }
       assert(cookies.some(cookie => cookie.name === 'yunshu_team_session' && cookie.httpOnly), 'Expected isolated HttpOnly login cookie');
       if (account.username === 'root') {
         await page.goto(settings.PUBLIC_URL + '/yunshu', { waitUntil: 'networkidle' });
-        await page.getByText('docker_member_a', { exact: false }).first().waitFor({ timeout: 30000 });
+        await page.getByText('yunshu_docker_member_a', { exact: false }).first().waitFor({ timeout: 30000 });
       }
       await page.screenshot({ path: path.join(root, 'private/browser', account.username + '.png'), fullPage: true });
       results.push({ account: account.username, password_login: true, refresh_preserved_login: true });

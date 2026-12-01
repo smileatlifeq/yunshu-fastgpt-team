@@ -46,8 +46,8 @@ def main():
     credentials = private / 'smoke-accounts.json'
     if not credentials.exists():
         configure.write_private(credentials, json.dumps([
-            {'username': 'docker_member_a', 'name': '部署验收成员A', 'password': secrets.token_hex(20)},
-            {'username': 'docker_member_b', 'name': '部署验收成员B', 'password': secrets.token_hex(20)},
+            {'username': 'yunshu_docker_member_a', 'name': '部署验收成员A', 'password': secrets.token_hex(20)},
+            {'username': 'yunshu_docker_member_b', 'name': '部署验收成员B', 'password': secrets.token_hex(20)},
         ]) + '\n', exclusive=True)
     accounts = json.loads(credentials.read_text())
     root = configure.NativeClient(values)
@@ -70,6 +70,7 @@ def main():
     checks['new_members_default_skills_and_mcp'] = all(
         current[account['username']]['permissions']['skills'] and current[account['username']]['permissions']['mcp']
         for account in accounts)
+    print('Root activation and creation of two ordinary members passed.', flush=True)
     a, b = configure.NativeClient(values), configure.NativeClient(values)
     for client, account in zip([a, b], accounts):
         login = client.login(account['username'], account['password'])
