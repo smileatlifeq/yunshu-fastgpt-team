@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "platform": "linux/amd64",
+  "fastgpt": {
+    "image": null,
+    "source_commit": null,
+    "version": "4.17.5"
+  },
+  "build_base": {
+    "version_reference": "node:24.22.1-bookworm-slim",
+    "image": "node@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c"
+  },
+  "dependencies": {
+    "mongo": {
+      "version_reference": "mongo:5.0.32",
+      "image": "mongo@sha256:5e3e87afd24d75e722884d777c5713d254f7e88ba65381b5d6484f75a21b73e3"
+    },
+    "vector": {
+      "version_reference": "pgvector/pgvector:0.8.0-pg15",
+      "image": "pgvector/pgvector@sha256:1dec32aaba982ea73c51e93bee0319abf54150110321e24101c3d9de0b88db98"
+    },
+    "redis": {
+      "version_reference": "redis:7.4-alpine",
+      "image": "redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "minio": {
+      "version_reference": "registry.cn-hangzhou.aliyuncs.com/fastgpt/minio:RELEASE.2025-09-07T16-13-09Z",
+      "image": "registry.cn-hangzhou.aliyuncs.com/fastgpt/minio@sha256:a63b19df59e6ec7c02ebba6e7a1097b7e032da7947b18db7ff67dae8e84fd44d"
+    },
+    "plugin": {
+      "version_reference": "ghcr.io/labring/fastgpt-plugin:v1.2.0",
+      "image": "ghcr.io/labring/fastgpt-plugin@sha256:03449e35a0f69cded4797e2a8576376fe7665cd936fca24e9e85bd51cd33e6f5"
+    },
+    "code_sandbox": {
+      "version_reference": "ghcr.io/labring/fastgpt-code-sandbox:v5.0.0",
+      "image": "ghcr.io/labring/fastgpt-code-sandbox@sha256:f2e4427583dafb923a6133ce29b9af5012290d71f5d654ef98c03228f8e376ce"
+    },
+    "aiproxy": {
+      "version_reference": "ghcr.io/labring/aiproxy:v0.7.7",
+      "image": "ghcr.io/labring/aiproxy@sha256:efebe8a4ceec11302b63bcbb0cc9c9eabf4fec5abd4b29abbfd712f0778fcf97"
+    }
+  }
+}

@@ -1,5 +1,6 @@
+ARG NODE_IMAGE=node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
 # --------- install dependence -----------
-FROM node:24.22.1-bookworm-slim AS maindeps
+FROM ${NODE_IMAGE} AS maindeps
 WORKDIR /app
 
 ARG proxy
@@ -17,13 +18,13 @@ RUN [ -f pnpm-lock.yaml ] || (echo "Lockfile not found." && exit 1)
 
 # if proxy exists, set proxy
 RUN if [ -z "$proxy" ]; then \
-        pnpm i; \
+        pnpm i --frozen-lockfile; \
     else \
-        pnpm i --registry=https://registry.npmmirror.com; \
+        pnpm i --frozen-lockfile --registry=https://registry.npmmirror.com; \
     fi
 
 # --------- builder -----------
-FROM node:24.22.1-bookworm-slim AS builder
+FROM ${NODE_IMAGE} AS builder
 WORKDIR /app
 
 ARG proxy
@@ -54,7 +55,7 @@ RUN rm -rf projects/app/.next/standalone/node_modules/.pnpm/typescript@*/ \
     projects/app/.next/standalone/node_modules/.pnpm/*-linux-x64-musl@*/
 
 # --------- runner -----------
-FROM node:24.22.1-bookworm-slim AS runner
+FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 
 ARG proxy

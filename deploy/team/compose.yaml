@@ -1,0 +1,220 @@
+name: ${COMPOSE_PROJECT_NAME:-yunshu-team}
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+
+x-health: &health
+  interval: 5s
+  timeout: 5s
+  retries: 30
+  start_period: 30s
+
+x-storage: &storage
+  STORAGE_VENDOR: minio
+  STORAGE_REGION: us-east-1
+  STORAGE_ACCESS_KEY_ID: ${MINIO_USER:?Run configure.py init}
+  STORAGE_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?Run configure.py init}
+  STORAGE_PUBLIC_BUCKET: fastgpt-public
+  STORAGE_PRIVATE_BUCKET: fastgpt-private
+  STORAGE_DOWNLOAD_URL_MODE: short-proxy
+  STORAGE_S3_ENDPOINT: http://fastgpt-minio:9000
+  STORAGE_S3_FORCE_PATH_STYLE: 'true'
+
+x-db: &db
+  MONGODB_URI: mongodb://yunshu:${MONGO_PASSWORD:?Run configure.py init}@fastgpt-mongo:27017/fastgpt?authSource=admin&replicaSet=rs0
+  REDIS_URL: redis://default:${REDIS_PASSWORD:?Run configure.py init}@fastgpt-redis:6379
+  DB_MAX_LINK: '20'
+
+x-proxy: &proxy
+  NO_PROXY: localhost,127.0.0.1,fastgpt-app,fastgpt-mongo,fastgpt-vector,fastgpt-redis,fastgpt-minio,fastgpt-plugin,fastgpt-code-sandbox,fastgpt-aiproxy,fastgpt-aiproxy-pg
+  no_proxy: localhost,127.0.0.1,fastgpt-app,fastgpt-mongo,fastgpt-vector,fastgpt-redis,fastgpt-minio,fastgpt-plugin,fastgpt-code-sandbox,fastgpt-aiproxy,fastgpt-aiproxy-pg
+
+services:
+  fastgpt-mongo:
+    <<: *service
+    image: ${MONGO_IMAGE:?Run configure.py init}
+    mem_limit: 1g
+    entrypoint: [/bin/bash, /opt/yunshu/mongo-start.sh]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: yunshu
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-start.sh:/opt/yunshu/mongo-start.sh:ro
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'mongo --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ping:1})" >/dev/null']
+
+  fastgpt-mongo-init:
+    image: ${MONGO_IMAGE}
+    restart: 'no'
+    entrypoint: [/bin/bash, /opt/yunshu/mongo-init.sh]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: yunshu
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes: [./mongo-init.sh:/opt/yunshu/mongo-init.sh:ro]
+    networks: [data]
+    depends_on:
+      fastgpt-mongo: {condition: service_healthy}
+
+  fastgpt-vector:
+    <<: *service
+    image: ${PGVECTOR_IMAGE:?Run configure.py init}
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: yunshu
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Run configure.py init}
+      POSTGRES_DB: fastgpt
+    volumes: [vector-data:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -U, yunshu, -d, fastgpt]
+
+  fastgpt-redis:
+    <<: *service
+    image: ${REDIS_IMAGE:?Run configure.py init}
+    mem_limit: 384m
+    environment: {REDIS_PASSWORD: '${REDIS_PASSWORD}'}
+    command: [/bin/sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction']
+    volumes: [redis-data:/data]
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+
+  fastgpt-minio:
+    <<: *service
+    image: ${MINIO_IMAGE:?Run configure.py init}
+    mem_limit: 512m
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+    volumes: [object-data:/data]
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: [CMD, curl, -fsS, http://localhost:9000/minio/health/live]
+
+  fastgpt-aiproxy-pg:
+    <<: *service
+    image: ${PGVECTOR_IMAGE}
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: aiproxy
+      POSTGRES_PASSWORD: ${AIPROXY_DB_PASSWORD:?Run configure.py init}
+      POSTGRES_DB: aiproxy
+    volumes: [aiproxy-data:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -U, aiproxy, -d, aiproxy]
+
+  fastgpt-aiproxy:
+    <<: *service
+    image: ${AIPROXY_IMAGE:?Run configure.py init}
+    mem_limit: 512m
+    environment:
+      ADMIN_KEY: ${AIPROXY_TOKEN:?Run configure.py init}
+      SQL_DSN: postgres://aiproxy:${AIPROXY_DB_PASSWORD}@fastgpt-aiproxy-pg:5432/aiproxy
+      BILLING_ENABLED: 'false'
+      DISABLE_MODEL_CONFIG: 'true'
+      RETRY_TIMES: '2'
+    networks: [data, outbound]
+    depends_on:
+      fastgpt-aiproxy-pg: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, curl, -fsS, http://localhost:3000/api/status]
+
+  fastgpt-code-sandbox:
+    <<: *service
+    image: ${CODE_SANDBOX_IMAGE:?Run configure.py init}
+    mem_limit: 1g
+    pids_limit: 256
+    security_opt: [no-new-privileges:true]
+    environment:
+      SANDBOX_TOKEN: ${CODE_SANDBOX_TOKEN:?Run configure.py init}
+      SANDBOX_POOL_SIZE: '1'
+      SANDBOX_MAX_MEMORY_MB: '256'
+      SANDBOX_MAX_TIMEOUT: '30000'
+      CHECK_INTERNAL_IP: 'true'
+    networks: [code]
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://localhost:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+
+  fastgpt-plugin:
+    <<: *service
+    image: ${PLUGIN_IMAGE:?Run configure.py init}
+    mem_limit: 1g
+    environment:
+      <<: [*db, *storage, *proxy]
+      AUTH_TOKEN: ${PLUGIN_TOKEN:?Run configure.py init}
+      LOG_CONSOLE_LEVEL: warn
+    networks: [data, outbound]
+    depends_on:
+      fastgpt-mongo-init: {condition: service_completed_successfully}
+      fastgpt-redis: {condition: service_healthy}
+      fastgpt-minio: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, curl, -fsS, http://localhost:3000/health]
+
+  fastgpt-app:
+    <<: *service
+    image: ${FASTGPT_IMAGE:?Run configure.py init}
+    platform: linux/amd64
+    mem_limit: 4g
+    ports: ['${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8084}:3000']
+    environment:
+      <<: [*db, *storage, *proxy]
+      HOSTNAME: 0.0.0.0
+      FE_DOMAIN: ${PUBLIC_URL:?Run configure.py init}
+      PG_URL: postgresql://yunshu:${PG_PASSWORD}@fastgpt-vector:5432/fastgpt
+      ROOT_KEY: ${ROOT_KEY:?Run configure.py init}
+      FILE_TOKEN_KEY: ${FILE_TOKEN_KEY:?Run configure.py init}
+      AES256_SECRET_KEY: ${AES256_SECRET_KEY:?Run configure.py init}
+      INVOKE_TOKEN_SECRET: ${INVOKE_TOKEN_SECRET:?Run configure.py init}
+      AUTH_COOKIE_NAME: yunshu_team_session
+      YUNSHU_ADMIN_ORIGINS: ${PUBLIC_URL}
+      YUNSHU_ADMIN_ALLOW_PUBLIC_HTTP: 'true'
+      YUNSHU_ADMIN_TEAM_ID: ${YUNSHU_ADMIN_TEAM_ID:-}
+      YUNSHU_TEAM_COLLABORATION_ENABLED: ${YUNSHU_TEAM_COLLABORATION_ENABLED:-true}
+      PLUGIN_BASE_URL: http://fastgpt-plugin:3000
+      PLUGIN_TOKEN: ${PLUGIN_TOKEN}
+      CODE_SANDBOX_URL: http://fastgpt-code-sandbox:3000
+      CODE_SANDBOX_TOKEN: ${CODE_SANDBOX_TOKEN}
+      AIPROXY_API_ENDPOINT: http://fastgpt-aiproxy:3000
+      AIPROXY_API_TOKEN: ${AIPROXY_TOKEN}
+      SYNC_INDEX: 'true'
+      LOG_CONSOLE_LEVEL: warn
+    networks: [data, code, outbound]
+    depends_on:
+      fastgpt-mongo-init: {condition: service_completed_successfully}
+      fastgpt-vector: {condition: service_healthy}
+      fastgpt-redis: {condition: service_healthy}
+      fastgpt-minio: {condition: service_healthy}
+      fastgpt-aiproxy: {condition: service_healthy}
+      fastgpt-plugin: {condition: service_healthy}
+      fastgpt-code-sandbox: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+
+networks:
+  data: {internal: true}
+  code: {internal: true}
+  outbound: {}
+
+volumes:
+  mongo-data:
+  vector-data:
+  redis-data:
+  object-data:
+  aiproxy-data:

@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   inspect:
+    if: inputs.stage == 'inspect'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -51,3 +52,112 @@ jobs:
           name: candidate-dependencies
           path: candidate-dependencies.json
           retention-days: 14
+
+  release:
+    if: inputs.stage == 'release' && github.repository == 'smileatlifeq/yunshu-fastgpt-team' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_REPO: ghcr.io/smileatlifeq/yunshu-fastgpt-team
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check installation boundaries
+        run: python3 deploy/team/test_configure.py
+      - name: Select immutable source tag
+        run: |
+          echo "IMAGE_TAG=4.17.5-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          df -h /
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the clean source into the local test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: projects/app/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: yunshu-team-ci:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/smileatlifeq/yunshu-fastgpt-team
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=4.17.5-${{ github.sha }}
+            org.opencontainers.image.title=Yunshu team FastGPT
+          cache-from: type=gha,scope=yunshu-team-amd64
+          cache-to: type=gha,mode=min,scope=yunshu-team-amd64,ignore-error=true
+          provenance: false
+      - name: Generate isolated private configuration
+        run: |
+          python3 deploy/team/configure.py init --port 18094 --project yunshu-image-acceptance --image "yunshu-team-ci:$GITHUB_SHA"
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, 'deploy/team')
+          import configure
+          for key, value in configure.read_settings().items():
+              if key in configure.SECRET_KEYS:
+                  print('::add-mask::' + value)
+          PY
+      - name: Start fresh databases, activate root and bind the new team
+        run: python3 deploy/team/configure.py start
+      - name: Verify two ordinary members, workflow code execution and MCP invocation
+        run: python3 deploy/team/smoke.py
+      - name: Verify actual browser password login and refresh
+        env:
+          TEAM_PLAYWRIGHT_PATH: ${{ runner.temp }}/yunshu-browser/node_modules/playwright-core
+        run: |
+          npm install --prefix "$RUNNER_TEMP/yunshu-browser" --no-audit --no-fund playwright-core@1.56.1
+          node deploy/team/browser-smoke.cjs
+      - name: Restart the main app and verify preserved accounts and workflows
+        run: |
+          docker compose --project-directory deploy/team -f deploy/team/compose.yaml restart fastgpt-app
+          docker compose --project-directory deploy/team -f deploy/team/compose.yaml up -d --wait --wait-timeout 180 fastgpt-app
+          python3 deploy/team/smoke.py
+      - name: Sign in to this account's image registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish only the tested image and record its digest
+        run: |
+          docker tag "yunshu-team-ci:$GITHUB_SHA" "$IMAGE_REPO:$IMAGE_TAG"
+          docker push "$IMAGE_REPO:$IMAGE_TAG"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          tag = os.environ['IMAGE_REPO'] + ':' + os.environ['IMAGE_TAG']
+          image = json.loads(subprocess.check_output(['docker', 'image', 'inspect', tag]))[0]
+          digest = next(value for value in image['RepoDigests'] if value.startswith(os.environ['IMAGE_REPO'] + '@'))
+          result = {'image': digest, 'tag': tag, 'image_id': image['Id'],
+                    'source_commit': os.environ['GITHUB_SHA'], 'version': '4.17.5',
+                    'platform': 'linux/amd64', 'http_acceptance': True,
+                    'browser_acceptance': True, 'restart_acceptance': True}
+          Path('release.json').write_text(json.dumps(result, indent=2) + '\n')
+          print(json.dumps(result, indent=2))
+          PY
+      - name: Collect redacted diagnostics
+        if: failure()
+        run: python3 deploy/team/ci-diagnostics.py
+      - name: Save release and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yunshu-team-release
+          path: |
+            release.json
+            deploy/team/acceptance-result.json
+            deploy/team/browser-result.json
+            deploy/team/private/browser/*.png
+            deploy/team/diagnostics.txt
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Stop the disposable acceptance project
+        if: always()
+        run: |
+          if [ -f deploy/team/.env ]; then
+            docker compose --project-directory deploy/team -f deploy/team/compose.yaml down
+          fi

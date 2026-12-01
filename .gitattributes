@@ -1,0 +1,4 @@
+deploy/team/*.sh text eol=lf
+deploy/team/*.py text eol=lf
+deploy/team/*.yaml text eol=lf
+.github/workflows/yunshu-team-image.yml text eol=lf

@@ -54,3 +54,11 @@ pro/admin/worker/
 
 .pi
 .claude/
+
+# Team deployment credentials and installation state stay on the deployment host.
+/deploy/team/.env
+/deploy/team/private/
+/deploy/team/acceptance-result.json
+/deploy/team/browser-result.json
+/deploy/team/diagnostics.txt
+/deploy/team/__pycache__/
