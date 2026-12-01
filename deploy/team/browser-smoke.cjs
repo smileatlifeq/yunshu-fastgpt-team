@@ -20,6 +20,7 @@ const accounts = [{ username: 'root', password: settings.INITIAL_ROOT_PASSWORD }
     for (const account of accounts) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
       const page = await context.newPage();
+      page.on('pageerror', error => console.error('Browser page error:', error.message));
       await page.goto(settings.PUBLIC_URL + '/login', { waitUntil: 'networkidle' });
       // First visits show the optional cookie notice above the login form.
       const noticeClose = page.getByRole('button', { name: 'Close', exact: true });
@@ -34,7 +35,14 @@ const accounts = [{ username: 'root', password: settings.INITIAL_ROOT_PASSWORD }
       assert(cookies.some(cookie => cookie.name === 'yunshu_team_session' && cookie.httpOnly), 'Expected isolated HttpOnly login cookie');
       if (account.username === 'root') {
         await page.goto(settings.PUBLIC_URL + '/yunshu', { waitUntil: 'networkidle' });
-        await page.getByText('yunshu_docker_member_a', { exact: false }).first().waitFor({ timeout: 30000 });
+        try {
+          await page.getByText('yunshu_docker_member_a', { exact: false }).first().waitFor({ timeout: 30000 });
+        } catch (error) {
+          await page.screenshot({ path: path.join(root, 'private/browser', 'failure.png'), fullPage: true });
+          console.error('Account page URL:', page.url());
+          console.error('Account page text:', (await page.locator('body').innerText()).slice(0, 4000));
+          throw error;
+        }
       }
       await page.screenshot({ path: path.join(root, 'private/browser', account.username + '.png'), fullPage: true });
       results.push({ account: account.username, password_login: true, refresh_preserved_login: true });

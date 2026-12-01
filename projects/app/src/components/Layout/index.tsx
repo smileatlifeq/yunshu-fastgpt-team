@@ -151,8 +151,8 @@ const Layout = ({ children }: { children: JSX.Element }) => {
   // 仅 root 使用管理员模型列表检查一次系统模型配置，不触发用户模型目录加载。
   useEffect(() => {
     if (userInfo?.username !== 'root') return;
-    // 模型配置页会自行加载同一份数据；这里跳过，避免首屏重复请求。
-    if (router.pathname === '/admin/resources/model') return;
+    // 模型配置页自行加载；团队账号管理允许先建成员，再配置模型渠道。
+    if (router.pathname === '/admin/resources/model' || router.pathname === '/yunshu') return;
 
     const identity = `${userInfo.team.teamId}:${userInfo.team.tmbId}:${modelLoginGeneration}`;
     if (checkedModelIdentityRef.current === identity) return;
